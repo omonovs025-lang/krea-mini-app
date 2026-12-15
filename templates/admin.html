@@ -1,1 +1,53 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KREA Admin</title><style>body{font-family:Arial,sans-serif;background:#f4f5f7;margin:0;color:#222}.box{max-width:560px;margin:35px auto;background:white;padding:24px;border-radius:16px}h2{margin-top:0}input{display:block;width:100%;padding:12px;margin:12px 0;border:1px solid #ccc;border-radius:9px}button{background:#171717;color:white;border:0;border-radius:9px;padding:12px 18px;cursor:pointer}.msg{background:#f1f7f2;padding:10px;border-radius:8px;margin:10px 0}.hint{font-size:13px;color:#666;line-height:1.5}a{color:#333}</style></head><body><main class="box"><h2>KREA — Admin panel</h2>{% with messages=get_flashed_messages() %}{% for m in messages %}<div class="msg">{{m}}</div>{% endfor %}{% endwith %}{% if not logged %}<form method="post" action="/admin/login"><label>Admin paroli</label><input type="password" name="password" required><button>Kirish</button></form>{% else %}<p>Yangi kunlik Excel faylni yuklang. Yuklangandan so‘ng mijozlar katalogidagi qoldiqlar yangilanadi.</p><form method="post" action="/admin/upload" enctype="multipart/form-data"><input type="file" name="excel" accept=".xlsx,.xlsm" required><button>Excelni yuklash va yangilash</button></form><form method="post" action="/admin/logout"><button type="submit">Chiqish</button></form>{% endif %}<p class="hint">Mijozlar sahifasi: <a href="/">Mini App katalogi</a><br>Excel ustunlari: 型号, 类型, 1级, 预留1级, 2级, 预留2级. Bron miqdori sotuvga mavjud qoldiqdan ayriladi, bronning o‘zi mijozga ko‘rsatilmaydi.</p></main></body></html>
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KREA — Admin panel</title>
+<style>
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;background:#f3f4f6;margin:0;color:#202124}
+header{background:#151515;color:#fff;padding:22px 18px}header b{font-size:20px}header div{color:#ccc;font-size:12px;margin-top:5px}
+main{max-width:650px;margin:28px auto;padding:0 14px}.card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:22px;margin-bottom:15px;box-shadow:0 2px 8px #00000008}
+h2{margin:0 0 16px;font-size:21px}p{line-height:1.55;color:#555}.field{display:block;font-weight:600;margin:14px 0 7px}
+input[type=password],input[type=file]{display:block;width:100%;padding:13px;border:1px solid #d1d5db;border-radius:10px;background:#fff}
+button{background:#171717;color:white;border:0;border-radius:10px;padding:13px 18px;cursor:pointer;font-weight:600;margin-top:12px}
+button.secondary{background:#eee;color:#222}.msg{padding:12px;border-radius:10px;background:#eef7ef;margin:10px 0;line-height:1.45}
+.hint{font-size:13px;color:#777;line-height:1.6}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.stat{background:#f4f5f6;padding:12px 15px;border-radius:10px;flex:1;min-width:150px}.stat small{display:block;color:#777;margin-bottom:5px}.stat b{font-size:18px}
+a{color:#222}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+</style></head>
+<body>
+<header><b>KREA by ZhongPeng</b><div>Administrator paneli · Ombor qoldiqlarini boshqarish</div></header>
+<main>
+<section class="card">
+<h2>Admin panel</h2>
+{% with messages=get_flashed_messages() %}{% for m in messages %}<div class="msg">{{m}}</div>{% endfor %}{% endwith %}
+{% if not logged %}
+<p>Excel qoldiqlarini yangilash uchun admin paroli bilan kiring.</p>
+<form method="post" action="/admin/login">
+<label class="field" for="password">Admin paroli</label>
+<input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Admin parolini kiriting">
+<button type="submit">Kirish</button>
+</form>
+{% else %}
+<div class="stats">
+<div class="stat"><small>Hozirgi mahsulotlar</small><b>{{item_count}}</b></div>
+<div class="stat"><small>Oxirgi yuklangan fayl</small><b style="font-size:14px">{{filename or "Hali yuklanmagan"}}</b></div>
+</div>
+<p>Yangi Excel faylni tanlang. Yuklangandan so‘ng eski qoldiq to‘liq almashtiriladi va katalogdagi barcha foydalanuvchilarga yangi qoldiq ko‘rinadi.</p>
+<form method="post" action="/admin/upload" enctype="multipart/form-data">
+<label class="field" for="excel">Excel fayl (.xlsx yoki .xlsm)</label>
+<input id="excel" type="file" name="excel" accept=".xlsx,.xlsm" required>
+<button type="submit">Excelni yuklash va qoldiqni yangilash</button>
+</form>
+<div class="actions">
+<form method="post" action="/admin/logout"><button class="secondary" type="submit">Chiqish</button></form>
+<a href="/">Mijozlar katalogini ochish</a>
+</div>
+{% endif %}
+</section>
+<section class="card">
+<h2>Excel talablari</h2>
+<p class="hint">Birinchi varaqda quyidagi ustun nomlari bo‘lishi kerak:</p>
+<p><b>型号, 类型, 1级, 预留1级, 2级, 预留2级</b></p>
+<p class="hint">Hisoblash: 1-sort = 1级 − 预留1级; 2-sort = 2级 − 预留2级. Bron qilingan miqdor sotuvga mavjud qoldiqdan ayriladi. Bron miqdori mijozlarga alohida ko‘rsatilmaydi. Maksimal fayl hajmi — 20 MB.</p>
+</section>
+</main></body></html>
