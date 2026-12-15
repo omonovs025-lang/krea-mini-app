@@ -3,12 +3,15 @@ import json
 import hmac
 import uuid
 import re
+import urllib.request
+import urllib.parse
+import urllib.error
 from io import BytesIO
 from datetime import datetime, timezone
 
 from flask import (
     Flask, render_template, request, jsonify,
-    session, redirect, url_for, flash
+    session, redirect, url_for, flash, abort
 )
 from openpyxl import load_workbook
 from werkzeug.utils import secure_filename
@@ -27,18 +30,40 @@ app.config.update(
 )
 
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "change-me")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE = os.path.join(BASE_DIR, "inventory.json")
 GALLERY_FILE = os.path.join(BASE_DIR, "gallery.json")
 UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads")
-
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 ALLOWED_IMAGES = {".jpg", ".jpeg", ".png", ".webp"}
 
 
+def telegram_api(method, payload=None):
+    """Telegram Bot API ga standart kutubxona orqali so'rov yuboradi."""
+    if not TELEGRAM_BOT_TOKEN:
+        raise RuntimeError("TELEGRAM_BOT_TOKEN sozlanmagan.")
+
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/{method}"
+    body = json.dumps(payload or {}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=20) as response:
+        result = json.loads(response.read().decode("utf-8"))
+
+    if not result.get("ok"):
+        raise RuntimeError(result.get("description", "Telegram API xatosi"))
+    return result.get("result")
+
+
 def safe_int(value):
-    """Excel qiymatini xavfsiz butun songa aylantiradi."""
     try:
         return max(0, int(float(value or 0)))
     except (ValueError, TypeError, OverflowError):
@@ -46,15 +71,10 @@ def safe_int(value):
 
 
 def parse_excel(file_obj):
-    """
-    Excel faylidan mahsulot qoldiqlarini o'qiydi.
-    D1...D70 va A1...A6 kabi ustunlar partiya hisoblanadi.
-    预留D1 / 预留A1 kabi bron ustunlari partiya sifatida olinmaydi.
-    """
     wb = load_workbook(file_obj, data_only=True, read_only=True)
     try:
         ws = wb.active
-        headers = [c.value for c in ws[1]]
+        headers = [cell.value for cell in ws[1]]
 
         required = ["型号", "类型", "1级", "预留1级", "2级", "预留2级"]
         missing = [name for name in required if name not in headers]
@@ -64,16 +84,14 @@ def parse_excel(file_obj):
             )
 
         ix = {name: headers.index(name) for name in required}
-
-        # Faqat D1, D2... yoki A1, A2... shaklidagi aniq ustunlar.
         batch_columns = []
+
         for index, header in enumerate(headers):
             header_text = str(header or "").strip().upper()
             if re.fullmatch(r"[DA]\d+", header_text):
                 batch_columns.append((header_text, index))
 
         items = []
-
         for row in ws.iter_rows(min_row=2, values_only=True):
             code_value = row[ix["型号"]] if len(row) > ix["型号"] else None
             if not code_value:
@@ -104,31 +122,28 @@ def parse_excel(file_obj):
                     batches[batch_name] = quantity
 
             product_type = str(
-                row[ix["类型"]] if len(row) > ix["类型"] and row[ix["类型"]] is not None else ""
+                row[ix["类型"]]
+                if len(row) > ix["类型"] and row[ix["类型"]] is not None
+                else ""
             ).strip()
 
-            # Inglizcha va eski interfeys bilan mos Uzbekcha kalitlar
-            # birgalikda saqlanadi.
-            item = {
+            items.append({
                 "code": code,
                 "type": product_type,
                 "first": available1,
                 "second": available2,
                 "total": available1 + available2,
                 "batches": batches,
-
+                # Eski frontend versiyalari bilan moslik:
                 "turi": product_type,
                 "birinchi": available1,
                 "ikkinchi": available2,
                 "jami": available1 + available2,
                 "partiyalar": batches,
-            }
-
-            items.append(item)
+            })
 
         if not items:
             raise ValueError("Excel faylida mahsulot topilmadi.")
-
         return items
     finally:
         wb.close()
@@ -155,7 +170,6 @@ def save_gallery(items):
 def load_data():
     if not os.path.exists(DATA_FILE):
         return {"items": [], "updated": None, "filename": None}
-
     try:
         with open(DATA_FILE, "r", encoding="utf-8") as file:
             data = json.load(file)
@@ -164,6 +178,32 @@ def load_data():
             }
     except (OSError, json.JSONDecodeError):
         return {"items": [], "updated": None, "filename": None}
+
+
+def save_telegram_photo(product_code, file_id, message_id, caption=""):
+    """Kanal rasmini mahsulot kodi bilan gallery.json ga yozadi."""
+    gallery = load_gallery()
+    image_url = "/telegram/image/" + urllib.parse.quote(file_id, safe="")
+
+    # Shu kod avvaldan bo'lsa, yangi rasm bilan yangilanadi.
+    gallery = [item for item in gallery if item.get("code", "").upper() != product_code.upper()]
+    gallery.insert(0, {
+        "id": "tg_" + uuid.uuid4().hex,
+        "code": product_code,
+        "size": "",
+        "image": image_url,
+        "source": "telegram",
+        "file_id": file_id,
+        "message_id": message_id,
+        "caption": caption,
+    })
+    save_gallery(gallery)
+
+
+def extract_product_code(caption):
+    # Masalan: W12DE2144, W12F541, A12F000.
+    match = re.search(r"\b[A-Z]\d{1,3}[A-Z0-9]{2,}\b", (caption or "").upper())
+    return match.group(0) if match else None
 
 
 @app.errorhandler(413)
@@ -236,20 +276,16 @@ def upload():
 
     try:
         items = parse_excel(BytesIO(uploaded_file.read()))
-
         data = {
             "items": items,
             "updated": datetime.now(timezone.utc).isoformat(),
             "filename": os.path.basename(uploaded_file.filename),
         }
-
         temporary_file = DATA_FILE + ".tmp"
         with open(temporary_file, "w", encoding="utf-8") as output_file:
             json.dump(data, output_file, ensure_ascii=False)
-
         os.replace(temporary_file, DATA_FILE)
         flash(f"Muvaffaqiyatli! {len(items)} ta mahsulot qoldig‘i yangilandi.")
-
     except Exception as error:
         flash("Excel o‘qilmadi: " + str(error))
 
@@ -275,31 +311,23 @@ def gallery_upload():
         flash("Rasm va mahsulot kodi kiritilishi shart.")
         return redirect(url_for("admin"))
 
-    extension = os.path.splitext(
-        secure_filename(uploaded_file.filename)
-    )[1].lower()
-
+    extension = os.path.splitext(secure_filename(uploaded_file.filename))[1].lower()
     if extension not in ALLOWED_IMAGES:
         flash("Faqat JPG, JPEG, PNG yoki WEBP rasmlarini yuklang.")
         return redirect(url_for("admin"))
 
-    os.makedirs(UPLOAD_DIR, exist_ok=True)
-
     filename = uuid.uuid4().hex + extension
     uploaded_file.save(os.path.join(UPLOAD_DIR, filename))
 
-    gallery_items = load_gallery()
-    gallery_items.insert(
-        0,
-        {
-            "id": uuid.uuid4().hex,
-            "code": code,
-            "size": size,
-            "image": "/static/uploads/" + filename,
-        },
-    )
-
-    save_gallery(gallery_items)
+    gallery = load_gallery()
+    gallery.insert(0, {
+        "id": uuid.uuid4().hex,
+        "code": code,
+        "size": size,
+        "image": "/static/uploads/" + filename,
+        "source": "upload",
+    })
+    save_gallery(gallery)
     flash("Mahsulot rasmi galereyaga qo‘shildi.")
     return redirect(url_for("admin"))
 
@@ -310,29 +338,132 @@ def gallery_delete(image_id):
         flash("Amal uchun admin sifatida kiring.")
         return redirect(url_for("admin"))
 
-    gallery_items = load_gallery()
-    target = next(
-        (item for item in gallery_items if item.get("id") == image_id),
-        None,
-    )
+    gallery = load_gallery()
+    target = next((item for item in gallery if item.get("id") == image_id), None)
 
     if target:
-        relative_image = target.get("image", "").lstrip("/")
-        image_path = os.path.abspath(os.path.join(BASE_DIR, relative_image))
-        upload_path = os.path.abspath(UPLOAD_DIR)
+        # Telegram kanalidan kelgan rasm Telegram'da qoladi.
+        if target.get("source") != "telegram":
+            relative_image = target.get("image", "").lstrip("/")
+            image_path = os.path.abspath(os.path.join(BASE_DIR, relative_image))
+            upload_path = os.path.abspath(UPLOAD_DIR)
 
-        # Faqat static/uploads ichidagi faylni o‘chirishga ruxsat.
-        if os.path.commonpath([image_path, upload_path]) == upload_path:
+            if os.path.commonpath([image_path, upload_path]) == upload_path:
+                try:
+                    os.remove(image_path)
+                except OSError:
+                    pass
+
+        gallery = [item for item in gallery if item.get("id") != image_id]
+        save_gallery(gallery)
+        flash("Rasm galereyadan o‘chirildi.")
+
+    return redirect(url_for("admin"))
+
+
+@app.post("/telegram/webhook")
+def telegram_webhook():
+    if TELEGRAM_WEBHOOK_SECRET:
+        received_secret = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if not hmac.compare_digest(received_secret, TELEGRAM_WEBHOOK_SECRET):
+            abort(403)
+
+    update = request.get_json(silent=True) or {}
+
+    # Shaxsiy chatda /start yuborilganda bot javob beradi.
+    message = update.get("message")
+    if message:
+        text = (message.get("text") or "").strip()
+        chat_id = (message.get("chat") or {}).get("id")
+        if text.startswith("/start") and chat_id and TELEGRAM_BOT_TOKEN:
             try:
-                os.remove(image_path)
-            except OSError:
-                pass
+                telegram_api("sendMessage", {
+                    "chat_id": chat_id,
+                    "text": (
+                        "Assalomu alaykum! KREA by ZhongPeng rasm boti ishlayapti. "
+                        "Mahsulot rasmini kanalga mahsulot kodi bilan joylang."
+                    ),
+                })
+            except Exception:
+                app.logger.exception("Telegram /start javobini yuborib bo‘lmadi.")
 
-        gallery_items = [
-            item for item in gallery_items if item.get("id") != image_id
-        ]
-        save_gallery(gallery_items)
-        flash("Rasm o‘chirildi.")
+    # Kanalga joylangan rasmni qabul qilish.
+    channel_post = update.get("channel_post")
+    if channel_post:
+        photos = channel_post.get("photo") or []
+        caption = channel_post.get("caption") or ""
+        product_code = extract_product_code(caption)
+
+        if photos and product_code:
+            largest_photo = max(photos, key=lambda photo: photo.get("file_size", 0))
+            save_telegram_photo(
+                product_code=product_code,
+                file_id=largest_photo["file_id"],
+                message_id=channel_post.get("message_id"),
+                caption=caption,
+            )
+            app.logger.info("Telegram kanal rasmi saqlandi: %s", product_code)
+        elif photos:
+            app.logger.warning(
+                "Kanal rasmi olindi, lekin caption ichidan mahsulot kodi topilmadi."
+            )
+
+    return jsonify({"ok": True})
+
+
+@app.get("/telegram/image/<path:file_id>")
+def telegram_image(file_id):
+    """Telegram file_id ni brauzer ko'ra oladigan rasm URL manziliga yo'naltiradi."""
+    if not TELEGRAM_BOT_TOKEN:
+        abort(503)
+
+    try:
+        result = telegram_api("getFile", {"file_id": file_id})
+        file_path = result.get("file_path")
+        if not file_path:
+            abort(404)
+
+        image_url = (
+            f"https://api.telegram.org/file/bot{TELEGRAM_BOT_TOKEN}/"
+            + urllib.parse.quote(file_path, safe="/")
+        )
+        from flask import redirect as flask_redirect
+        return flask_redirect(image_url, code=302)
+    except urllib.error.HTTPError:
+        abort(404)
+    except Exception:
+        app.logger.exception("Telegram rasmini olishda xato.")
+        abort(502)
+
+
+@app.get("/admin/telegram/setup")
+def telegram_setup():
+    if not session.get("admin"):
+        return redirect(url_for("admin"))
+
+    if not TELEGRAM_BOT_TOKEN:
+        flash("TELEGRAM_BOT_TOKEN Render Environment’da sozlanmagan.")
+        return redirect(url_for("admin"))
+
+    base_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    if not base_url:
+        base_url = request.url_root.rstrip("/")
+
+    webhook_url = base_url + "/telegram/webhook"
+    payload = {
+        "url": webhook_url,
+        "allowed_updates": ["message", "channel_post"],
+        "drop_pending_updates": False,
+    }
+    if TELEGRAM_WEBHOOK_SECRET:
+        payload["secret_token"] = TELEGRAM_WEBHOOK_SECRET
+
+    try:
+        telegram_api("setWebhook", payload)
+        flash("Telegram webhook muvaffaqiyatli sozlandi. Endi botni sinab ko‘ring.")
+    except Exception as error:
+        app.logger.exception("Webhook sozlashda xato.")
+        flash("Webhook sozlanmadi: " + str(error))
 
     return redirect(url_for("admin"))
 
