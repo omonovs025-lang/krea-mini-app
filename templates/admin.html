@@ -8,7 +8,7 @@
 header{background:#151515;color:#fff;padding:22px 18px}header b{font-size:20px}header div{color:#ccc;font-size:12px;margin-top:5px}
 main{max-width:650px;margin:28px auto;padding:0 14px}.card{background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:22px;margin-bottom:15px;box-shadow:0 2px 8px #00000008}
 h2{margin:0 0 16px;font-size:21px}p{line-height:1.55;color:#555}.field{display:block;font-weight:600;margin:14px 0 7px}
-input[type=password],input[type=file]{display:block;width:100%;padding:13px;border:1px solid #d1d5db;border-radius:10px;background:#fff}
+input[type=password],input[type=file],input[type=text]{display:block;width:100%;padding:13px;border:1px solid #d1d5db;border-radius:10px;background:#fff}
 button{background:#171717;color:white;border:0;border-radius:10px;padding:13px 18px;cursor:pointer;font-weight:600;margin-top:12px}
 button.secondary{background:#eee;color:#222}.msg{padding:12px;border-radius:10px;background:#eef7ef;margin:10px 0;line-height:1.45}
 .hint{font-size:13px;color:#777;line-height:1.6}.stats{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.stat{background:#f4f5f6;padding:12px 15px;border-radius:10px;flex:1;min-width:150px}.stat small{display:block;color:#777;margin-bottom:5px}.stat b{font-size:18px}
@@ -38,6 +38,24 @@ a{color:#222}.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 <input id="excel" type="file" name="excel" accept=".xlsx,.xlsm" required>
 <button type="submit">Excelni yuklash va qoldiqni yangilash</button>
 </form>
+<hr style="border:0;border-top:1px solid #eee;margin:24px 0">
+<h2>Rasmlar bo‘limi</h2>
+<p>Mahsulot rasmini yuklang, kod va o‘lchamini kiriting. Rasm mijozlar katalogidagi “Rasmlar” bo‘limida chiqadi.</p>
+<form method="post" action="/admin/gallery/upload" enctype="multipart/form-data">
+<label class="field" for="image">Mahsulot rasmi (JPG, PNG yoki WEBP)</label>
+<input id="image" type="file" name="image" accept=".jpg,.jpeg,.png,.webp" required>
+<label class="field" for="code">Mahsulot kodi</label>
+<input id="code" type="text" name="code" required placeholder="Masalan: W12P525">
+<label class="field" for="size">O‘lchami</label>
+<input id="size" type="text" name="size" placeholder="Masalan: 600×1200 mm">
+<button type="submit">Rasmni qo‘shish</button>
+</form>
+{% if gallery %}<h3 style="margin-top:22px">Yuklangan rasmlar ({{gallery|length}})</h3>
+{% for item in gallery %}<div style="display:flex;gap:12px;align-items:center;border-top:1px solid #eee;padding:12px 0">
+<img src="{{item.image}}" alt="{{item.code}}" style="width:76px;height:76px;object-fit:cover;border-radius:9px">
+<div style="flex:1"><b>{{item.code}}</b><div class="hint">{{item.size}}</div></div>
+<form method="post" action="/admin/gallery/delete/{{item.id}}" onsubmit="return confirm('Rasmni o‘chirasizmi?')"><button class="secondary" type="submit">O‘chirish</button></form>
+</div>{% endfor %}{% else %}<p class="hint">Hozircha rasm yuklanmagan.</p>{% endif %}
 <div class="actions">
 <form method="post" action="/admin/logout"><button class="secondary" type="submit">Chiqish</button></form>
 <a href="/">Mijozlar katalogini ochish</a>
