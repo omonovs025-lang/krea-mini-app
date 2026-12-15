@@ -8,7 +8,7 @@
 <style>
 :root{font-family:Arial,sans-serif;color:#202124;background:#f2f3f5}
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#f5f1e9 0%,#f3f4f6 38%,#edf0f4 100%);min-height:100vh}
-.top{background:linear-gradient(120deg,#111 0%,#29251e 55%,#80663b 100%);color:#fff;padding:18px;border-bottom:3px solid #c4a46a;display:flex;align-items:center;justify-content:space-between;gap:16px}.brand-wrap{min-width:0}.top .clockbox{flex-shrink:0}
+.top{background:linear-gradient(120deg,#111 0%,#29251e 55%,#80663b 100%);color:#fff;padding:18px;border-bottom:3px solid #c4a46a;display:flex;align-items:center;justify-content:flex-start;gap:16px}.brand-wrap{min-width:0}
 .brand{font-size:20px;font-weight:800;letter-spacing:.2px}.sub{font-size:12px;color:#e1d6c3;margin-top:5px}
 .wrap{padding:14px;max-width:760px;margin:auto}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px;padding:10px;background:rgba(255,255,255,.72);border:1px solid #e5dfd3;border-radius:16px;box-shadow:0 5px 18px #30200b0b}
@@ -16,7 +16,7 @@
 .tab:nth-child(2){background:linear-gradient(145deg,#fff,#eaf2ff)}.tab:nth-child(3){background:linear-gradient(145deg,#fff,#e8f5ed)}.tab:nth-child(4){background:linear-gradient(145deg,#fff,#f0eaff)}.tab:nth-child(5){background:linear-gradient(145deg,#fff,#e6f4f5)}.tab:nth-child(6){background:linear-gradient(145deg,#fff,#fff0e9)}.tab:nth-child(7){background:linear-gradient(145deg,#fff,#f8eaf2)}
 .tab.active{background:linear-gradient(135deg,#171717,#4b3b25);color:#fff;border-color:#9b7a45;box-shadow:0 4px 12px #24180830}
 .search{width:100%;padding:14px;border:1px solid #ded8ce;border-radius:13px;font-size:16px;background:#fff;box-shadow:0 3px 12px #00000008}
-.meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#70757a;font-size:12px;margin:13px 2px}.clockbox{display:flex;align-items:center;gap:8px;padding:7px 10px;background:linear-gradient(135deg,#171717 0%,#302719 58%,#5b4524 100%);border:1px solid #b89555;border-radius:12px;color:#f6e7c5;font-weight:600;box-shadow:0 5px 16px #2c1e0d20;min-width:0}.clock-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:#d9b66f22;border:1px solid #d9b66f66;font-size:14px}.clock-details{display:flex;flex-direction:column;gap:3px}.clock-label{font-size:8px;letter-spacing:1px;text-transform:uppercase;color:#d9b66f}.clock-date{font-size:10px;color:#f2e7d2}.clockbox time{font-size:17px;line-height:1;font-weight:800;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:#fff;white-space:nowrap}.clock-separator{height:22px;width:1px;background:#d9b66f66;margin-left:auto}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#70757a;font-size:12px;margin:13px 2px}
 .item{background:linear-gradient(145deg,#fff 0%,#fff 58%,#f8f3e9 100%);border:1px solid #e5dfd4;border-radius:16px;padding:15px;margin:10px 0;box-shadow:0 5px 16px #2117070a}
 .code{font-size:17px;font-weight:700;cursor:pointer;color:#151515;text-decoration:underline;text-decoration-color:#d9b66f;text-underline-offset:4px}.code:after{content:'  ▣';font-size:12px;color:#b18a3b}
 .type{font-size:12px;color:#777;margin-top:5px}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
@@ -28,18 +28,12 @@
 .top{padding:14px 15px;flex-direction:column;align-items:flex-start;gap:10px}
 .brand{font-size:21px;line-height:1.2;white-space:normal}
 .sub{font-size:12px}
-.top .clockbox{align-self:flex-end;padding:6px 9px;gap:7px;border-radius:10px}
-.clock-icon{width:25px;height:25px;font-size:13px}
-.clock-label{font-size:7px;letter-spacing:.8px}
-.clock-date{font-size:9px}
-.clockbox time{font-size:15px;letter-spacing:0}
-.clock-separator{height:19px}
 }
 @media(max-width:420px){.wrap{padding:10px}.tabs{gap:6px;padding:8px}.tab{font-size:13px;min-height:46px}.stats{gap:6px}.stat{padding:9px 6px}.stat b{font-size:16px}}
 </style>
 </head>
 <body>
-<header class="top"><div class="brand-wrap"><div class="brand">KREA by ZhongPeng</div><div class="sub">Mahsulot ombor qoldiqlari</div></div><div class="clockbox"><span class="clock-icon">◷</span><span class="clock-details"><span class="clock-label">Toshkent vaqti</span><span class="clock-date" id="clockDate">--.--.----</span></span><span class="clock-separator"></span><time id="clockTime">--:--:--</time></div></header>
+<header class="top"><div class="brand-wrap"><div class="brand">KREA by ZhongPeng</div><div class="sub">Mahsulot ombor qoldiqlari</div></div></header>
 <main class="wrap">
 <nav class="tabs" id="mainTabs">
 <button class="tab active" id="stockTab" type="button">Ostatka</button>
@@ -61,11 +55,22 @@
 </main>
 <script>
 const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();}
+// Har safar ilova ochilganda fon ranglari tasodifiy tanlanadi.
+const pageThemes=[
+  {page:'linear-gradient(145deg,#f5f1e9 0%,#e8edf5 100%)',head:'linear-gradient(120deg,#111 0%,#29251e 55%,#80663b 100%)',line:'#c4a46a'},
+  {page:'linear-gradient(145deg,#edf7f2 0%,#e8f0fb 100%)',head:'linear-gradient(120deg,#102b27 0%,#24564c 58%,#789b75 100%)',line:'#9ac7a3'},
+  {page:'linear-gradient(145deg,#f8eff1 0%,#f1eafa 100%)',head:'linear-gradient(120deg,#2b1724 0%,#563047 58%,#98718d 100%)',line:'#d6a9c8'},
+  {page:'linear-gradient(145deg,#f4f0e7 0%,#f8eadb 100%)',head:'linear-gradient(120deg,#2c2117 0%,#62452a 58%,#b28a55 100%)',line:'#d7b77c'},
+  {page:'linear-gradient(145deg,#edf3f6 0%,#e5eef0 100%)',head:'linear-gradient(120deg,#17232d 0%,#344c60 58%,#7898a8 100%)',line:'#a8c5d1'},
+  {page:'linear-gradient(145deg,#f5f3e9 0%,#eef1df 100%)',head:'linear-gradient(120deg,#252719 0%,#4c5430 58%,#89915a 100%)',line:'#c3cb8a'}
+];
+const chosenTheme=pageThemes[Math.floor(Math.random()*pageThemes.length)];
+document.body.style.background=chosenTheme.page;
+document.querySelector('.top').style.background=chosenTheme.head;
+document.querySelector('.top').style.borderBottomColor=chosenTheme.line;
 let items=[],photos=[],current='stock',selectedGroup='';
 const groups=['A','GD','G','K1','W','J'];
 const fmt=n=>Number(n||0).toLocaleString('uz-UZ');
-function updateClock(){const now=new Date();const dateFmt=new Intl.DateTimeFormat('uz-UZ',{timeZone:'Asia/Tashkent',day:'2-digit',month:'2-digit',year:'numeric'});const timeFmt=new Intl.DateTimeFormat('uz-UZ',{timeZone:'Asia/Tashkent',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});document.getElementById('clockDate').textContent=dateFmt.format(now);document.getElementById('clockTime').textContent=timeFmt.format(now);}
-updateClock();setInterval(updateClock,1000);
 function groupFor(code){const c=String(code||'').trim().toUpperCase();return groups.find(p=>c.startsWith(p))||'';}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function draw(){const q=document.getElementById('q').value.trim().toLowerCase();const found=items.filter(x=>{const code=String(x.code||'').trim().toUpperCase();const belongs=!selectedGroup||groupFor(code)===selectedGroup;return belongs&&(code.toLowerCase().includes(q)||String(x.type||'').toLowerCase().includes(q));});document.getElementById('count').textContent=found.length+' ta mahsulot';document.getElementById('list').innerHTML=found.length?found.map(x=>`<article class="item"><div class="code" data-code="${esc(x.code)}" title="Rasmni ochish">${esc(x.code)}</div><div class="type">${esc(x.type)}</div><div class="stats"><div class="stat"><small>1-sort</small><b>${fmt(x.first)}</b></div><div class="stat"><small>2-sort</small><b>${fmt(x.second)}</b></div><div class="stat total"><small>Jami</small><b>${fmt(x.total)}</b></div></div></article>`).join(''):'<div class="empty">Mahsulot topilmadi</div>';document.querySelectorAll('.code[data-code]').forEach(el=>el.addEventListener('click',()=>openPhoto(el.dataset.code)));}
