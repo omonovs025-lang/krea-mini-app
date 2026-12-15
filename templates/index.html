@@ -6,17 +6,17 @@
 <title>KREA by ZhongPeng</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{font-family:Arial,sans-serif;color:#202124;background:#eef5fa}
+:root{font-family:Arial,sans-serif;color:#eaf3fb;background:#081522}
 *{box-sizing:border-box}body{margin:0}
-.top{background:linear-gradient(110deg,#071b19,#263d50);color:#fff;padding:22px 18px}
+.top{background:linear-gradient(120deg,#07111f 0%,#102b43 55%,#1b4058 100%);color:#fff;padding:24px 18px;box-shadow:0 8px 30px #0005;border-bottom:1px solid #8fc6e455}
 .brand{font-size:22px;font-weight:800}.sub{font-size:13px;color:#d4dce2;margin-top:5px}
-.wrap{padding:14px;max-width:760px;margin:auto}
+.wrap{padding:14px;max-width:760px;margin:auto;position:relative;z-index:2}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
-.tab{min-height:54px;padding:10px 5px;border:1px solid #ddd;border-radius:13px;background:#fff;font-weight:700}
+.tab{min-height:54px;padding:10px 5px;border:1px solid #a9c6d8;border-radius:13px;background:linear-gradient(145deg,#f7fcff,#dcebf4);color:#142b3c;font-weight:700;box-shadow:0 4px 12px #0002}
 .tab.active{background:#171717;color:#fff;border-color:#c9a75c}
-.search{width:100%;padding:14px;border:1px solid #ddd;border-radius:12px;font-size:16px;background:white}
+.search{width:100%;padding:14px;border:1px solid #a9c6d8;border-radius:12px;font-size:16px;background:#f8fcff;color:#132b3d;box-shadow:0 5px 16px #0002}
 .meta{display:flex;justify-content:space-between;gap:8px;color:#70757a;font-size:12px;margin:13px 2px}
-.item{background:#fff;border:1px solid #e8e8e8;border-radius:15px;padding:15px;margin:10px 0}
+.item{background:linear-gradient(145deg,#fafdff,#e8f2f8);color:#182838;border:1px solid #b9d8e8;border-radius:15px;padding:15px;margin:10px 0;box-shadow:0 8px 24px #00152635}
 .code{font-size:17px;font-weight:700;cursor:pointer;text-decoration:underline;text-decoration-color:#d9b66f;text-underline-offset:4px}
 .type{font-size:12px;color:#777;margin-top:5px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
@@ -25,7 +25,7 @@
 .stat.total{background:#edf6ef}.stat.second{background:#fff3e5}
 .empty{text-align:center;padding:30px;color:#777}
 .gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.photo{background:#fff;border:1px solid #e8e8e8;border-radius:13px;overflow:hidden}
+.photo{background:linear-gradient(145deg,#fafdff,#e5f0f6);color:#172b3b;border:1px solid #b9d8e8;border-radius:13px;overflow:hidden;box-shadow:0 8px 24px #00152635}
 .photo img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;cursor:zoom-in}
 .photo-info{padding:10px}.photo-code{font-weight:700}.photo-size{font-size:12px;color:#777;margin-top:4px}
 .modal{position:fixed;inset:0;background:#000e;display:none;align-items:center;justify-content:center;padding:18px;z-index:30}
@@ -39,9 +39,17 @@
 .batch-total{font-weight:800;background:#edf6ef;border-radius:9px;padding:12px;margin-top:12px;display:flex;justify-content:space-between}
 .hint{text-align:center;color:#777;font-size:12px;margin:12px 0}
 .foot{text-align:center;color:#999;font-size:11px;padding:20px}
+
+#snowLayer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+.snowflake{position:absolute;top:-12px;color:#fff;opacity:.85;text-shadow:0 0 8px #bfeaff;animation:snowfall linear infinite}
+@keyframes snowfall{to{transform:translate3d(var(--drift),110vh,0) rotate(360deg)}}
+.meta,.hint,.foot{color:#d2e4ef}
+.empty{color:#e3eff7}
+.batch-box{color:#1c2e3d}
 </style>
 </head>
 <body>
+<div id="snowLayer" aria-hidden="true"></div>
 <header class="top"><div class="brand">KREA by ZhongPeng</div><div class="sub">Mahsulot ombor qoldiqlari</div></header>
 <main class="wrap">
 <nav class="tabs" id="mainTabs">
@@ -79,6 +87,22 @@
 </main>
 <script>
 const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();}
+(function makeSnow(){
+ const layer=document.getElementById('snowLayer');
+ if(!layer)return;
+ const count=42;
+ for(let i=0;i<count;i++){
+  const flake=document.createElement('span');
+  flake.className='snowflake';
+  flake.textContent=['❄','❅','·','✧'][i%4];
+  flake.style.left=(Math.random()*100)+'%';
+  flake.style.fontSize=(8+Math.random()*13)+'px';
+  flake.style.animationDuration=(7+Math.random()*13)+'s';
+  flake.style.animationDelay=(-Math.random()*18)+'s';
+  flake.style.setProperty('--drift',(Math.random()*100-50)+'px');
+  layer.appendChild(flake);
+ }
+})();
 let items=[],photos=[],current='stock',selectedGroup='';
 const groups=['A','G','GD','K1','W','J'];
 const fmt=n=>Number(n||0).toLocaleString('uz-UZ');
