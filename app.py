@@ -1,0 +1,100 @@
+import os, json, hmac, hashlib
+from io import BytesIO
+from urllib.parse import parse_qsl
+from flask import Flask, render_template, request, jsonify, session, redirect, url_for, flash
+from openpyxl import load_workbook
+
+app = Flask(__name__)
+app.secret_key = os.environ.get('SECRET_KEY', 'change-this-secret-before-deploying')
+ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'change-me')
+DATA_FILE = os.path.join(os.path.dirname(__file__), 'inventory.json')
+
+
+def parse_excel(file_obj):
+    wb = load_workbook(file_obj, data_only=True, read_only=True)
+    ws = wb.active
+    headers = [c.value for c in ws[1]]
+    required = ['型号', '类型', '1级', '预留1级', '2级', '预留2级']
+    missing = [x for x in required if x not in headers]
+    if missing:
+        raise ValueError('Excel ustunlari topilmadi: ' + ', '.join(missing))
+    ix = {name: headers.index(name) for name in required}
+    items = []
+    for row in ws.iter_rows(min_row=2, values_only=True):
+        code = row[ix['型号']] if len(row) > ix['型号'] else None
+        if not code or str(code).strip() == '合计':
+            continue
+        def num(col):
+            v = row[ix[col]] if len(row) > ix[col] else 0
+            try: return max(0, int(float(v or 0)))
+            except (ValueError, TypeError): return 0
+        level1, reserve1 = num('1级'), num('预留1级')
+        level2, reserve2 = num('2级'), num('预留2级')
+        available1 = max(0, level1 - reserve1)
+        available2 = max(0, level2 - reserve2)
+        items.append({
+            'code': str(code).strip(),
+            'type': str(row[ix['类型']] or '').strip(),
+            'first': available1,
+            'second': available2,
+            'total': available1 + available2,
+        })
+    if not items:
+        raise ValueError('Excel faylida mahsulot topilmadi.')
+    return items
+
+
+def load_data():
+    if not os.path.exists(DATA_FILE):
+        return {'items': [], 'updated': None}
+    with open(DATA_FILE, encoding='utf-8') as f:
+        return json.load(f)
+
+@app.get('/')
+def home():
+    return render_template('index.html')
+
+@app.get('/api/inventory')
+def inventory():
+    return jsonify(load_data())
+
+@app.get('/admin')
+def admin():
+    return render_template('admin.html', logged=session.get('admin', False))
+
+@app.post('/admin/login')
+def login():
+    if hmac.compare_digest(request.form.get('password', ''), ADMIN_PASSWORD):
+        session['admin'] = True
+        return redirect(url_for('admin'))
+    flash('Parol noto‘g‘ri.')
+    return redirect(url_for('admin'))
+
+@app.post('/admin/logout')
+def logout():
+    session.pop('admin', None)
+    return redirect(url_for('admin'))
+
+@app.post('/admin/upload')
+def upload():
+    if not session.get('admin'):
+        return redirect(url_for('admin'))
+    f = request.files.get('excel')
+    if not f or not f.filename.lower().endswith(('.xlsx', '.xlsm')):
+        flash('Iltimos, .xlsx formatidagi Excel faylni tanlang.')
+        return redirect(url_for('admin'))
+    try:
+        items = parse_excel(BytesIO(f.read()))
+        from datetime import datetime, timezone
+        data = {'items': items, 'updated': datetime.now(timezone.utc).isoformat(), 'filename': f.filename}
+        tmp = DATA_FILE + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as out:
+            json.dump(data, out, ensure_ascii=False)
+        os.replace(tmp, DATA_FILE)
+        flash(f'Muvaffaqiyatli! {len(items)} ta mahsulot yangilandi.')
+    except Exception as e:
+        flash('Excel o‘qilmadi: ' + str(e))
+    return redirect(url_for('admin'))
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5000)), debug=False)
