@@ -6,9 +6,9 @@
 <title>KREA by ZhongPeng</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{font-family:Arial,sans-serif;color:#eaf3fb;background:#081522}
-*{box-sizing:border-box}body{margin:0}
-.top{background:linear-gradient(120deg,#07111f 0%,#102b43 55%,#1b4058 100%);color:#fff;padding:24px 18px;box-shadow:0 8px 30px #0005;border-bottom:1px solid #8fc6e455}
+:root{font-family:Arial,sans-serif;color:#eaf3fb;background:var(--page-bg,#081522)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--page-bg,#081522);transition:background 1s ease}
+.top{background:var(--header-bg,linear-gradient(120deg,#07111f 0%,#102b43 55%,#1b4058 100%));color:#fff;padding:24px 18px;box-shadow:0 8px 30px #0005;border-bottom:1px solid #8fc6e455}
 .brand{font-size:22px;font-weight:800}.sub{font-size:13px;color:#d4dce2;margin-top:5px}
 .wrap{padding:14px;max-width:760px;margin:auto;position:relative;z-index:2}
 .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
@@ -16,7 +16,7 @@
 .tab.active{background:#171717;color:#fff;border-color:#c9a75c}
 .search{width:100%;padding:14px;border:1px solid #a9c6d8;border-radius:12px;font-size:16px;background:#f8fcff;color:#132b3d;box-shadow:0 5px 16px #0002}
 .meta{display:flex;justify-content:space-between;gap:8px;color:#70757a;font-size:12px;margin:13px 2px}
-.item{background:linear-gradient(145deg,#fafdff,#e8f2f8);color:#182838;border:1px solid #b9d8e8;border-radius:15px;padding:15px;margin:10px 0;box-shadow:0 8px 24px #00152635}
+.item{background:var(--card-bg,linear-gradient(145deg,#fafdff,#e8f2f8));color:#182838;border:1px solid #b9d8e8;border-radius:15px;padding:15px;margin:10px 0;box-shadow:0 8px 24px #00152635}
 .code{font-size:17px;font-weight:700;cursor:pointer;text-decoration:underline;text-decoration-color:#d9b66f;text-underline-offset:4px}
 .type{font-size:12px;color:#777;margin-top:5px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
@@ -25,7 +25,7 @@
 .stat.total{background:#edf6ef}.stat.second{background:#fff3e5}
 .empty{text-align:center;padding:30px;color:#777}
 .gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.photo{background:linear-gradient(145deg,#fafdff,#e5f0f6);color:#172b3b;border:1px solid #b9d8e8;border-radius:13px;overflow:hidden;box-shadow:0 8px 24px #00152635}
+.photo{background:var(--card-bg,linear-gradient(145deg,#fafdff,#e5f0f6));color:#172b3b;border:1px solid #b9d8e8;border-radius:13px;overflow:hidden;box-shadow:0 8px 24px #00152635}
 .photo img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;cursor:zoom-in}
 .photo-info{padding:10px}.photo-code{font-weight:700}.photo-size{font-size:12px;color:#777;margin-top:4px}
 .modal{position:fixed;inset:0;background:#000e;display:none;align-items:center;justify-content:center;padding:18px;z-index:30}
@@ -87,6 +87,20 @@
 </main>
 <script>
 const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();}
+// Har safar mini-ilova ochilganda yangi premium fon tanlanadi; qor doim yog‘ib turadi.
+(function changePremiumBackground(){
+ const themes=[
+  ['linear-gradient(135deg,#071522,#123b55 55%,#1b5368)','linear-gradient(120deg,#06111f,#123b55 55%,#267087)','linear-gradient(145deg,#fafdff,#e4f2f8)'],
+  ['linear-gradient(135deg,#101326,#29294d 55%,#59436c)','linear-gradient(120deg,#101326,#34345c 55%,#70527d)','linear-gradient(145deg,#fffaff,#eee8f6)'],
+  ['linear-gradient(135deg,#101b1a,#21443d 55%,#56745d)','linear-gradient(120deg,#101b1a,#285347 55%,#66866a)','linear-gradient(145deg,#fbfffc,#e3f0e8)'],
+  ['linear-gradient(135deg,#1b1420,#493044 55%,#76505b)','linear-gradient(120deg,#1b1420,#503347 55%,#805765)','linear-gradient(145deg,#fffafa,#f2e7eb)'],
+  ['linear-gradient(135deg,#111b2a,#30445d 55%,#65788c)','linear-gradient(120deg,#111b2a,#354d69 55%,#718ba2)','linear-gradient(145deg,#fbfdff,#e6edf4)']
+ ];
+ const theme=themes[Math.floor(Math.random()*themes.length)];
+ document.documentElement.style.setProperty('--page-bg',theme[0]);
+ document.documentElement.style.setProperty('--header-bg',theme[1]);
+ document.documentElement.style.setProperty('--card-bg',theme[2]);
+})();
 (function makeSnow(){
  const layer=document.getElementById('snowLayer');
  if(!layer)return;
