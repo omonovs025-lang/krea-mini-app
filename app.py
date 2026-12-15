@@ -2,6 +2,7 @@ import os
 import json
 import hmac
 import uuid
+import re
 from werkzeug.utils import secure_filename
 from io import BytesIO
 from datetime import datetime, timezone
@@ -35,6 +36,9 @@ def parse_excel(file_obj):
         raise ValueError("Excel ustunlari topilmadi: " + ", ".join(missing))
 
     ix = {name: headers.index(name) for name in required}
+    # Excel'dagi D1, D2 ... D16 ustunlari partiya bo'yicha qoldiqni bildiradi.
+    batch_columns = [(str(h).strip().upper(), i) for i, h in enumerate(headers)
+                     if re.fullmatch(r"D\d+", str(h or "").strip(), re.IGNORECASE)]
     items = []
     for row in ws.iter_rows(min_row=2, values_only=True):
         code = row[ix["型号"]] if len(row) > ix["型号"] else None
@@ -52,12 +56,23 @@ def parse_excel(file_obj):
         level2, reserve2 = num("2级"), num("预留2级")
         available1 = max(0, level1 - reserve1)
         available2 = max(0, level2 - reserve2)
+        batches = {}
+        for batch_name, batch_ix in batch_columns:
+            value = row[batch_ix] if len(row) > batch_ix else 0
+            try:
+                qty = max(0, int(float(value or 0)))
+            except (ValueError, TypeError):
+                qty = 0
+            if qty > 0:
+                batches[batch_name] = qty
+
         items.append({
             "code": str(code).strip(),
             "type": str(row[ix["类型"]] or "").strip(),
             "first": available1,
             "second": available2,
             "total": available1 + available2,
+            "batches": batches,
         })
 
     if not items:
