@@ -32,6 +32,11 @@ app.config.update(
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "change-me")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_SECRET_KEY = (
+    os.environ.get("SUPABASE_SECRET_KEY", "").strip()
+    or os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE = os.path.join(BASE_DIR, "inventory.json")
@@ -167,7 +172,40 @@ def save_gallery(items):
     os.replace(temporary_file, GALLERY_FILE)
 
 
+def supabase_request(method, path, payload=None, prefer=None):
+    """Supabase REST API bilan server tomonida xavfsiz aloqa."""
+    if not SUPABASE_URL or not SUPABASE_SECRET_KEY:
+        raise RuntimeError("SUPABASE_URL yoki SUPABASE_SECRET_KEY sozlanmagan.")
+
+    url = SUPABASE_URL + "/rest/v1/" + path.lstrip("/")
+    headers = {
+        "apikey": SUPABASE_SECRET_KEY,
+        "Authorization": "Bearer " + SUPABASE_SECRET_KEY,
+        "Content-Type": "application/json",
+    }
+    if prefer:
+        headers["Prefer"] = prefer
+    body = None if payload is None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=25) as response:
+            raw = response.read().decode("utf-8")
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as error:
+        details = error.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Supabase API xatosi ({error.code}): {details}") from error
+
+
 def load_data():
+    if SUPABASE_URL and SUPABASE_SECRET_KEY:
+        rows = supabase_request("GET", "inventory?select=data& id=eq.1".replace(" ", ""))
+        if rows:
+            data = rows[0].get("data") or {}
+            return data if isinstance(data, dict) else {
+                "items": [], "updated": None, "filename": None
+            }
+        return {"items": [], "updated": None, "filename": None}
+
     if not os.path.exists(DATA_FILE):
         return {"items": [], "updated": None, "filename": None}
     try:
@@ -178,6 +216,22 @@ def load_data():
             }
     except (OSError, json.JSONDecodeError):
         return {"items": [], "updated": None, "filename": None}
+
+
+def save_data(data):
+    if SUPABASE_URL and SUPABASE_SECRET_KEY:
+        supabase_request(
+            "POST",
+            "inventory?on_conflict=id",
+            {"id": 1, "data": data, "updated_at": datetime.now(timezone.utc).isoformat()},
+            prefer="resolution=merge-duplicates,return=minimal",
+        )
+        return
+
+    temporary_file = DATA_FILE + ".tmp"
+    with open(temporary_file, "w", encoding="utf-8") as output_file:
+        json.dump(data, output_file, ensure_ascii=False)
+    os.replace(temporary_file, DATA_FILE)
 
 
 def save_telegram_photo(product_code, file_id, message_id, caption=""):
@@ -281,10 +335,7 @@ def upload():
             "updated": datetime.now(timezone.utc).isoformat(),
             "filename": os.path.basename(uploaded_file.filename),
         }
-        temporary_file = DATA_FILE + ".tmp"
-        with open(temporary_file, "w", encoding="utf-8") as output_file:
-            json.dump(data, output_file, ensure_ascii=False)
-        os.replace(temporary_file, DATA_FILE)
+        save_data(data)
         flash(f"Muvaffaqiyatli! {len(items)} ta mahsulot qoldig‘i yangilandi.")
     except Exception as error:
         flash("Excel o‘qilmadi: " + str(error))
